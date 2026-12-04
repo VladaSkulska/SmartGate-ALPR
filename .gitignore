@@ -1,0 +1,16 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+dataset/
+runs/
+
+# C# / .NET
+bin/
+obj/
+.vs/
+*.user
+
+# OS
+.DS_Store
+Thumbs.db

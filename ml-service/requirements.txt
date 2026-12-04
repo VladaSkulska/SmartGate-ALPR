@@ -1,0 +1,7 @@
+fastapi<0.116
+uvicorn
+python-multipart
+ultralytics
+opencv-python-headless
+easyocr
+numpy
