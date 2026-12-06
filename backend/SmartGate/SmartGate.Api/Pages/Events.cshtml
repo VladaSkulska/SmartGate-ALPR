@@ -1,0 +1,181 @@
+@page
+@model EventsModel
+@{
+    ViewData["Title"] = "Журнал";
+    var res = Model.Result;
+    var rows = res.Items;
+    var filtered = Model.IsFiltered;
+}
+
+<div class="page-head">
+    <h1>Журнал проїздів</h1>
+    <p class="page-sub">Кожна перевірка записується сюди, навіть якщо номер не знайдено або сервіс розпізнавання був недоступний.</p>
+</div>
+
+<form method="get" class="panel panel-body mb-4">
+    <div class="row g-3 align-items-end">
+        <div class="col-sm-6 col-lg-2">
+            <label asp-for="From" class="form-label">Дата з</label>
+            <input asp-for="From" type="date" class="form-control" />
+        </div>
+        <div class="col-sm-6 col-lg-2">
+            <label asp-for="To" class="form-label">Дата по</label>
+            <input asp-for="To" type="date" class="form-control" />
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <label asp-for="Plate" class="form-label">Номер містить</label>
+            <input asp-for="Plate" class="form-control mono plate-input" placeholder="AA12" autocomplete="off" />
+        </div>
+        <div class="col-sm-6 col-lg-2">
+            <label asp-for="Status" class="form-label">Статус</label>
+            <select asp-for="Status" class="form-select">
+                <option value="">Усі</option>
+                <option value="granted">Дозволено</option>
+                <option value="denied">Заборонено</option>
+            </select>
+        </div>
+        <div class="col-lg-3 d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-grow-1">Показати</button>
+            @if (filtered)
+            {
+                <a asp-page="/Events" class="btn btn-outline-secondary">Скинути</a>
+            }
+        </div>
+    </div>
+</form>
+
+<div class="stats stats-4 mb-4">
+    <div class="stat">
+        <div class="stat-label">Подій</div>
+        <div class="stat-value">@res.Total</div>
+        <div class="stat-sub">@(filtered ? "за фільтром" : "усього")</div>
+    </div>
+    <div class="stat">
+        <div class="stat-label">Дозволено</div>
+        <div class="stat-value success">@res.Granted</div>
+    </div>
+    <div class="stat">
+        <div class="stat-label">Заборонено</div>
+        <div class="stat-value danger">@res.Denied</div>
+    </div>
+    <div class="stat">
+        <div class="stat-label">Сер. час обробки</div>
+        <div class="stat-value">@(res.AvgProcessingMs is { } avg ? $"{avg:0}" : "—") @if (res.AvgProcessingMs is not null) { <small class="fs-6 fw-semibold">мс</small> }</div>
+    </div>
+</div>
+
+<div class="panel">
+    @if (rows.Count == 0)
+    {
+        <div class="empty">
+            @Icons.Inbox
+            <div class="empty-title">Подій не знайдено</div>
+            <div>@(filtered ? "Спробуйте змінити фільтри." : "Перевірте перше фото на сторінці «Перевірка проїзду».")</div>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sg">
+                <thead>
+                    <tr>
+                        <th>Час</th>
+                        <th>Фото</th>
+                        <th>Номер</th>
+                        <th>Рішення</th>
+                        <th>Впевненість</th>
+                        <th class="text-end">Обробка</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var e in rows)
+                    {
+                        <tr>
+                            <td class="text-nowrap">
+                                @Format.Time(e.CapturedAt)
+                                <span class="cell-sub">@Format.Date(e.CapturedAt)</span>
+                            </td>
+                            <td>
+                                <a href="@e.ImageUrl" target="_blank" title="Відкрити фото">
+                                    <img src="@e.ImageUrl" class="event-thumb" alt="" loading="lazy" />
+                                </a>
+                            </td>
+                            <td>
+                                @if (e.PlateText is not null)
+                                {
+                                    <span class="plate">@e.PlateText</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                            </td>
+                            <td>
+                                <span class="pill @(e.AccessGranted ? "pill-success" : "pill-danger")">@(e.AccessGranted ? "Дозволено" : "Заборонено")</span>
+                                <span class="cell-sub mt-1">@DecisionReasons.ToUkrainian(e.DecisionReason)</span>
+                            </td>
+                            <td>
+                                @if (e.Confidence is { } c)
+                                {
+                                    <span class="conf">
+                                        <span class="conf-bar"><span style="width: @((int)Math.Round(c * 100))%"></span></span>
+                                        @Format.Percent(c)
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                            </td>
+                            <td class="text-end text-nowrap">@e.ProcessingTimeMs мс</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="pager">
+            <span class="panel-meta">Показано @res.FirstIndex–@res.LastIndex з @res.Total</span>
+            @if (res.TotalPages > 1)
+            {
+                <nav aria-label="Сторінки журналу">
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item @(res.Page == 1 ? "disabled" : "")">
+                            @if (res.Page == 1)
+                            {
+                                <span class="page-link">‹</span>
+                            }
+                            else
+                            {
+                                <a class="page-link" href="@Model.PageUrl(res.Page - 1)" aria-label="Попередня">‹</a>
+                            }
+                        </li>
+                        @foreach (var n in Model.PageLinks())
+                        {
+                            if (n == 0)
+                            {
+                                <li class="page-item disabled"><span class="page-link">…</span></li>
+                            }
+                            else
+                            {
+                                <li class="page-item @(n == res.Page ? "active" : "")">
+                                    <a class="page-link" href="@Model.PageUrl(n)">@n</a>
+                                </li>
+                            }
+                        }
+                        <li class="page-item @(res.Page == res.TotalPages ? "disabled" : "")">
+                            @if (res.Page == res.TotalPages)
+                            {
+                                <span class="page-link">›</span>
+                            }
+                            else
+                            {
+                                <a class="page-link" href="@Model.PageUrl(res.Page + 1)" aria-label="Наступна">›</a>
+                            }
+                        </li>
+                    </ul>
+                </nav>
+            }
+        </div>
+    }
+</div>
