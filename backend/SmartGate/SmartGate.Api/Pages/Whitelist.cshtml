@@ -1,0 +1,160 @@
+@page
+@model WhitelistModel
+@{
+    ViewData["Title"] = "Білий список";
+    var editing = Model.Input.Id is not null;
+    var now = DateTime.UtcNow;
+}
+
+<div class="page-head">
+    <h1>Білий список</h1>
+    <p class="page-sub">Номери, яким дозволено проїзд. Можна обмежити термін дії або тимчасово вимкнути доступ, не видаляючи запис.</p>
+</div>
+
+@if (Model.Message is not null)
+{
+    <div class="flash flash-success">@Icons.Check @Model.Message</div>
+}
+
+<div class="row g-4 align-items-start">
+    <div class="col-xl-8">
+        <div class="panel">
+            <div class="panel-head">
+                <h2 class="panel-title">Номери</h2>
+                <span class="panel-meta">@Model.Entries.Count @Plural(Model.Entries.Count, "запис", "записи", "записів")</span>
+            </div>
+
+            @if (Model.Entries.Count == 0)
+            {
+                <div class="empty">
+                    @Icons.Inbox
+                    <div class="empty-title">Список порожній</div>
+                    <div>Додайте перший номер у формі праворуч.</div>
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sg">
+                        <thead>
+                            <tr>
+                                <th>Номер</th>
+                                <th>Власник</th>
+                                <th>Термін дії</th>
+                                <th>Стан</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var e in Model.Entries)
+                            {
+                                var notStarted = !e.HasStarted(now);
+                                var ended = e.HasEnded(now);
+                                <tr>
+                                    <td><span class="plate">@e.PlateNumber</span></td>
+                                    <td>
+                                        @if (e.OwnerName is not null)
+                                        {
+                                            @e.OwnerName
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">—</span>
+                                        }
+                                    </td>
+                                    <td title="@Tooltip(e.ValidFrom, e.ValidUntil)">@Format.Period(e.ValidFrom, e.ValidUntil)</td>
+                                    <td>
+                                        @if (!e.IsActive)
+                                        {
+                                            <span class="pill pill-muted">Вимкнено</span>
+                                        }
+                                        else if (ended)
+                                        {
+                                            <span class="pill pill-warning">Термін минув</span>
+                                        }
+                                        else if (notStarted)
+                                        {
+                                            <span class="pill pill-warning">Ще не діє</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="pill pill-success">Активний</span>
+                                        }
+                                    </td>
+                                    <td class="text-end text-nowrap">
+                                        <a asp-page="/Whitelist" asp-route-edit="@e.Id" class="icon-btn" title="Редагувати">@Icons.Pencil</a>
+                                        <form method="post" asp-page-handler="Delete" asp-route-id="@e.Id" class="d-inline"
+                                              onsubmit="return confirm('Видалити @e.PlateNumber з білого списку?');">
+                                            <button type="submit" class="icon-btn danger" title="Видалити">@Icons.Trash</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="col-xl-4">
+        <div class="panel sticky-panel">
+            <div class="panel-head">
+                <h2 class="panel-title">@(editing ? "Редагування" : "Додати номер")</h2>
+                @if (editing)
+                {
+                    <span class="plate">@Model.Input.PlateNumber</span>
+                }
+            </div>
+            <form method="post" asp-page-handler="Save" class="panel-body d-flex flex-column gap-3">
+                @if (Model.Error is not null)
+                {
+                    <div class="flash flash-error mb-0">@Model.Error</div>
+                }
+                <input type="hidden" asp-for="Input.Id" />
+                <div>
+                    <label asp-for="Input.PlateNumber" class="form-label">Номер</label>
+                    <input asp-for="Input.PlateNumber" class="form-control mono plate-input" placeholder="AA1234BI" required autocomplete="off" />
+                </div>
+                <div>
+                    <label asp-for="Input.OwnerName" class="form-label">Власник або коментар</label>
+                    <input asp-for="Input.OwnerName" class="form-control" placeholder="необов'язково" />
+                </div>
+                <div class="row g-2">
+                    <div class="col-sm-6 col-xl-12 col-xxl-6">
+                        <label asp-for="Input.ValidFrom" class="form-label">Діє з</label>
+                        <input asp-for="Input.ValidFrom" type="datetime-local" class="form-control" />
+                    </div>
+                    <div class="col-sm-6 col-xl-12 col-xxl-6">
+                        <label asp-for="Input.ValidUntil" class="form-label">Діє до</label>
+                        <input asp-for="Input.ValidUntil" type="datetime-local" class="form-control" />
+                    </div>
+                </div>
+                <div class="form-check form-switch">
+                    <input asp-for="Input.IsActive" class="form-check-input" role="switch" />
+                    <label asp-for="Input.IsActive" class="form-check-label">Доступ увімкнено</label>
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-grow-1">@(editing ? "Зберегти зміни" : "Додати")</button>
+                    @if (editing)
+                    {
+                        <a asp-page="/Whitelist" class="btn btn-outline-secondary">Скасувати</a>
+                    }
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@functions {
+    private static string Tooltip(DateTime? from, DateTime? until) =>
+        from is null && until is null ? "" : $"{Format.DateTimeText(from)} – {Format.DateTimeText(until)}".Trim(' ', '–');
+
+    private static string Plural(int n, string one, string few, string many) =>
+        (n % 10, n % 100) switch
+        {
+            (1, not 11) => one,
+            (>= 2 and <= 4, < 12 or > 14) => few,
+            _ => many,
+        };
+}

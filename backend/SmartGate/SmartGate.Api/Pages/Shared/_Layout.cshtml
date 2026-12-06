@@ -1,0 +1,51 @@
+﻿@inject IConfiguration Config
+@{
+    var currentPage = ViewContext.RouteData.Values["page"] as string;
+    string Active(string page) => currentPage == page ? "active" : "";
+    var useMock = Config.GetValue<bool>("MlService:UseMock");
+}
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] — SmartGate</title>
+    <script type="importmap"></script>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="app">
+        <aside class="sidebar">
+            <a class="brand" asp-page="/Index">
+                <span class="brand-mark">@Icons.Gate</span>
+                <span class="brand-name">SmartGate<small>ALPR</small></span>
+            </a>
+            <nav class="side-nav">
+                <a class="@Active("/Index")" asp-page="/Index">@Icons.Scan Перевірка проїзду</a>
+                <a class="@Active("/Whitelist")" asp-page="/Whitelist">@Icons.List Білий список</a>
+                <a class="@Active("/Events")" asp-page="/Events">@Icons.History Журнал</a>
+                <a class="@Active("/Evaluate")" asp-page="/Evaluate">@Icons.Chart Оцінка</a>
+            </nav>
+            <div class="sidebar-foot">
+                <span class="mode" title="Налаштування MlService:UseMock">
+                    <span class="mode-dot @(useMock ? "mock" : "")"></span>
+                    @(useMock ? "Розпізнавання: заглушка" : "Розпізнавання: ML-сервіс")
+                </span>
+            </div>
+        </aside>
+
+        <main class="content" role="main">
+            <div class="content-inner">
+                @RenderBody()
+            </div>
+        </main>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

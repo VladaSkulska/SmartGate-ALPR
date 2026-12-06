@@ -1,0 +1,192 @@
+@page
+@model EvaluateModel
+@{
+    ViewData["Title"] = "Оцінка";
+    var s = Model.Setup;
+    var rep = Model.Report;
+}
+
+<div class="page-head">
+    <h1>Оцінка на тестовому наборі</h1>
+    <p class="page-sub">Проганяє тестові фото через увесь конвеєр (розпізнавання → нормалізація → рішення) і рахує метрики для звіту.</p>
+</div>
+
+<div class="row g-4 align-items-start mb-4">
+    <div class="col-xl-8">
+        <div class="panel">
+            <div class="panel-head">
+                <h2 class="panel-title">Тестовий набір</h2>
+                <span class="panel-meta mono text-truncate" title="@s.ImagesPath">@s.ImagesPath</span>
+            </div>
+            <div class="panel-body">
+                @if (!s.FolderExists || !s.LabelsExist)
+                {
+                    <div class="empty py-4">
+                        @Icons.Folder
+                        <div class="empty-title">@(s.FolderExists ? $"Немає файлу {EvaluationService.LabelsFileName}" : "Теки з тестовими фото ще немає")</div>
+                        <div>Покладіть фото й <span class="mono">@EvaluationService.LabelsFileName</span> у теку вище. Формат файлу:</div>
+                        <pre class="mono text-start bg-light rounded p-3 mt-2 mb-0">file_name,true_plate,expected_access
+car01.jpg,AA1234BI,true
+car02.jpg,KA5678MX,false</pre>
+                    </div>
+                }
+                else
+                {
+                    <div class="kv">
+                        <span class="kv-label">Фото до перевірки</span>
+                        <span class="fw-semibold">@s.Labels.Count</span>
+                    </div>
+                    <div class="kv">
+                        <span class="kv-label">Очікується «дозволено»</span>
+                        <span class="fw-semibold">@s.Labels.Count(l => l.ExpectedAccess)</span>
+                    </div>
+                    <div class="kv">
+                        <span class="kv-label">Очікується «заборонено»</span>
+                        <span class="fw-semibold">@s.Labels.Count(l => !l.ExpectedAccess)</span>
+                    </div>
+                    @if (s.Problems.Count > 0)
+                    {
+                        <div class="flash flash-warning mt-3 mb-0 d-block">
+                            <div class="fw-semibold mb-1">Зауваження до @EvaluationService.LabelsFileName:</div>
+                            <ul class="mb-0 ps-3">
+                                @foreach (var p in s.Problems)
+                                {
+                                    <li>@p</li>
+                                }
+                            </ul>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4">
+        <form method="post" class="panel panel-body d-flex flex-column gap-3">
+            <div class="form-check form-switch">
+                <input asp-for="Warmup" class="form-check-input" role="switch" />
+                <label asp-for="Warmup" class="form-check-label">Прогрівочний запуск</label>
+                <div class="form-text">Перше фото проганяється один раз наперед і не враховується в часі (холодний старт).</div>
+            </div>
+            <button type="submit" class="btn btn-primary" disabled="@(s.Labels.Count == 0)" data-busy-text="Оцінюємо…">
+                Запустити оцінку
+            </button>
+            <div class="form-text mt-0">Кожна перевірка також записується в журнал. Білий список має містити номери, для яких очікується «дозволено».</div>
+        </form>
+    </div>
+</div>
+
+@if (rep is not null)
+{
+    @if (rep.MlUnavailable > 0)
+    {
+        <div class="flash flash-error">Сервіс розпізнавання був недоступний для @rep.MlUnavailable фото — ці результати не показові.</div>
+    }
+
+    <div class="stats stats-4 mb-4">
+        <div class="stat">
+            <div class="stat-label">Plate Accuracy</div>
+            <div class="stat-value">@Format.Percent(rep.PlateCorrect, rep.Total)</div>
+            <div class="stat-sub">@rep.PlateCorrect з @rep.Total номерів повністю правильні</div>
+        </div>
+        <div class="stat">
+            <div class="stat-label">Plate Accuracy без нормалізації</div>
+            <div class="stat-value">@Format.Percent(rep.RawCorrect, rep.Total)</div>
+            <div class="stat-sub">сирий текст OCR: @rep.RawCorrect з @rep.Total</div>
+        </div>
+        <div class="stat">
+            <div class="stat-label">Точність рішення</div>
+            <div class="stat-value">@Format.Percent(rep.AccessCorrect, rep.Total)</div>
+            <div class="stat-sub">@rep.AccessCorrect з @rep.Total збігаються з очікуваним</div>
+        </div>
+        <div class="stat">
+            <div class="stat-label">Час обробки</div>
+            <div class="stat-value">@(rep.AvgProcessingMs is { } avg ? $"{avg:0}" : "—") <small class="fs-6 fw-semibold">мс</small></div>
+            <div class="stat-sub">
+                середній; макс. @(rep.MaxProcessingMs?.ToString() ?? "—") мс@(rep.AvgInferenceMs is { } inf ? $"; ML у середньому {inf:0} мс" : "")
+                @if (rep.WarmupMs is { } w)
+                {
+                    <br />@($"холодний старт: {w} мс")
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-head">
+            <h2 class="panel-title">Результати по фото</h2>
+            <a class="btn btn-sm btn-outline-secondary" download="smartgate-evaluation.csv" href="data:text/csv;charset=utf-8,@Uri.EscapeDataString(Csv(rep))">Завантажити CSV</a>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sg">
+                <thead>
+                    <tr>
+                        <th>Фото</th>
+                        <th>Правильний номер</th>
+                        <th>OCR</th>
+                        <th>Після нормалізації</th>
+                        <th>Очікувано</th>
+                        <th>Рішення</th>
+                        <th class="text-end">Час</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in rep.Rows)
+                    {
+                        var r = row.Result;
+                        <tr>
+                            <td>
+                                @if (r is not null)
+                                {
+                                    <a href="@r.ImageUrl" target="_blank"><img src="@r.ImageUrl" class="event-thumb" alt="" loading="lazy" /></a>
+                                }
+                                <span class="cell-sub mono">@row.Label.FileName</span>
+                            </td>
+                            <td><span class="plate">@row.Label.TruePlate</span></td>
+                            @if (r is null)
+                            {
+                                <td colspan="4" class="text-danger">@row.Error</td>
+                            }
+                            else
+                            {
+                                <td class="mono">@Mark(row.RawCorrect) @(r.RawText ?? "—")</td>
+                                <td class="mono">@Mark(row.PlateCorrect) @(r.PlateText ?? "—")</td>
+                                <td>
+                                    <span class="pill @(row.Label.ExpectedAccess ? "pill-success" : "pill-danger")">@(row.Label.ExpectedAccess ? "Дозволено" : "Заборонено")</span>
+                                </td>
+                                <td>
+                                    @Mark(row.AccessCorrect)
+                                    <span class="pill @(r.AccessGranted ? "pill-success" : "pill-danger")">@(r.AccessGranted ? "Дозволено" : "Заборонено")</span>
+                                    <span class="cell-sub mt-1">@DecisionReasons.ToUkrainian(r.DecisionReason)</span>
+                                </td>
+                            }
+                            <td class="text-end text-nowrap">@(r is null ? "—" : $"{r.ProcessingTimeMs} мс")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@functions {
+    private static Microsoft.AspNetCore.Html.HtmlString Mark(bool ok) => new(ok
+        ? "<span class=\"mark-ok\" title=\"правильно\">✓</span>"
+        : "<span class=\"mark-bad\" title=\"помилка\">✗</span>");
+
+    private static string Csv(EvalReport rep)
+    {
+        var sb = new System.Text.StringBuilder("﻿");
+        sb.AppendLine("file_name,true_plate,raw_text,plate_text,raw_correct,plate_correct,expected_access,access_granted,access_correct,decision_reason,confidence,inference_time_ms,processing_time_ms,error");
+        foreach (var row in rep.Rows)
+        {
+            var r = row.Result;
+            sb.AppendLine(string.Join(",",
+                row.Label.FileName, row.Label.TruePlate, r?.RawText, r?.PlateText,
+                row.RawCorrect, row.PlateCorrect, row.Label.ExpectedAccess, r?.AccessGranted, row.AccessCorrect,
+                r?.DecisionReason, r?.Confidence?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                r?.InferenceTimeMs, r?.ProcessingTimeMs, row.Error?.Replace(',', ';')));
+        }
+        return sb.ToString();
+    }
+}

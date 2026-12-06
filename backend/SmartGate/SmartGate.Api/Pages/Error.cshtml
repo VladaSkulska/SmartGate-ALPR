@@ -1,0 +1,16 @@
+﻿@page
+@model ErrorModel
+@{
+    ViewData["Title"] = "Помилка";
+}
+
+<div class="panel empty">
+    @Icons.Cross
+    <div class="empty-title">Щось пішло не так</div>
+    <div>Під час обробки запиту сталася помилка. Спробуйте ще раз або поверніться на головну сторінку.</div>
+    @if (Model.ShowRequestId)
+    {
+        <div class="small mt-2">Код запиту: <span class="mono">@Model.RequestId</span></div>
+    }
+    <a asp-page="/Index" class="btn btn-primary mt-3">На головну</a>
+</div>
