@@ -145,6 +145,10 @@ else
                     <div class="stat">
                         <div class="stat-label">OCR</div>
                         <div class="stat-value">@Format.Percent(r.OcrConfidence)</div>
+                        @if (r.WeakestCharConfidence is { } weakest)
+                        {
+                            <div class="stat-sub">найслабший символ: @Format.Percent(weakest)</div>
+                        }
                     </div>
                 </div>
             </div>

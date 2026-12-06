@@ -17,6 +17,7 @@ public record RecognitionResponse
     public double? Confidence { get; init; }
     public double? DetConfidence { get; init; }
     public double? OcrConfidence { get; init; }
+    public double? WeakestCharConfidence { get; init; }
 
     public int[]? BoundingBox { get; init; }
 

@@ -1,33 +1,35 @@
 import re
-import easyocr
+from fast_plate_ocr import LicensePlateRecognizer
 import numpy as np
+import onnxruntime as ort
 
 
 class PlateOCR:
 
   def __init__(self):
-    self.reader = easyocr.Reader(["en"], gpu=False, verbose=False)
+    # Більше потоків тут сповільнює YOLO в 4 рази.
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = 1
+    self.recognizer = LicensePlateRecognizer(
+        "cct-xs-v2-global-model", device="cpu", sess_options=options
+    )
 
-  def read_text(self, plate_img: np.ndarray):
+  def read_text(self, plate_bgr: np.ndarray):
     """
-        Повертає (raw_text, ocr_confidence).
-        raw_text: верхній регістр без пробілів і дефісів, без виправлень O/0 чи кирилиці.
+        Повертає (raw_text, ocr_confidence, char_confidences).
+        raw_text: верхній регістр без пробілів і дефісів.
         """
-    results = self.reader.readtext(plate_img, detail=1)
-    if not results:
-      return None, None
+    plate_rgb = np.ascontiguousarray(plate_bgr[:, :, ::-1])
+    result = self.recognizer.run(plate_rgb, return_confidence=True)[0]
 
-    texts = []
-    confs = []
-    for _, text, conf in results:
-      cleaned = re.sub(r"[^A-Za-zА-Яа-яІіЇїЄє0-9]", "", text).upper()
-      if cleaned:
-        texts.append(cleaned)
-        confs.append(float(conf))
+    chars = [
+        (char.upper(), round(float(conf), 4))
+        for char, conf in zip(result.plate, result.char_probs)
+        if re.match(r"[A-Za-z0-9]", char)
+    ]
+    if not chars:
+      return None, None, []
 
-    if not texts:
-      return None, None
-
-    raw_text = "".join(texts)
-    avg_conf = sum(confs) / len(confs)
-    return raw_text, round(avg_conf, 4)
+    raw_text = "".join(char for char, _ in chars)
+    char_confs = [conf for _, conf in chars]
+    return raw_text, round(sum(char_confs) / len(char_confs), 4), char_confs

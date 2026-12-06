@@ -6,8 +6,6 @@ public record EvalLabel(int Line, string FileName, string TruePlate, bool Expect
 
 public record EvalRow(EvalLabel Label, RecognitionResponse? Result, string? Error)
 {
-    public bool RawCorrect => Result?.RawText == Label.TruePlate;
-
     public bool PlateCorrect => Result?.PlateText == Label.TruePlate;
 
     public bool AccessCorrect => Result is not null && Result.AccessGranted == Label.ExpectedAccess;
@@ -16,9 +14,11 @@ public record EvalRow(EvalLabel Label, RecognitionResponse? Result, string? Erro
 public record EvalReport(List<EvalRow> Rows, int? WarmupMs, string? WarmupFile)
 {
     public int Total => Rows.Count;
-    public int RawCorrect => Rows.Count(r => r.RawCorrect);
     public int PlateCorrect => Rows.Count(r => r.PlateCorrect);
-    public int AccessCorrect => Rows.Count(r => r.AccessCorrect);
+    public int ShouldEnter => Rows.Count(r => r.Label.ExpectedAccess);
+    public int ShouldStay => Total - ShouldEnter;
+    public int CorrectlyLetIn => Rows.Count(r => r.Label.ExpectedAccess && r.Result?.AccessGranted == true);
+    public int WronglyLetIn => Rows.Count(r => !r.Label.ExpectedAccess && r.Result?.AccessGranted == true);
 
     private IEnumerable<RecognitionResponse> Processed => Rows.Where(r => r.Result is not null).Select(r => r.Result!);
     public double? AvgProcessingMs => Processed.Any() ? Processed.Average(r => r.ProcessingTimeMs) : null;

@@ -8,7 +8,7 @@
 
 <div class="page-head">
     <h1>Оцінка на тестовому наборі</h1>
-    <p class="page-sub">Проганяє тестові фото через увесь конвеєр (розпізнавання → нормалізація → рішення) і рахує метрики для звіту.</p>
+    <p class="page-sub">Проганяє тестові фото через увесь конвеєр (розпізнавання → валідація → рішення) і показує, наскільки точно працює система.</p>
 </div>
 
 <div class="row g-4 align-items-start mb-4">
@@ -90,14 +90,14 @@ car02.jpg,KA5678MX,false</pre>
             <div class="stat-sub">@rep.PlateCorrect з @rep.Total номерів повністю правильні</div>
         </div>
         <div class="stat">
-            <div class="stat-label">Plate Accuracy без нормалізації</div>
-            <div class="stat-value">@Format.Percent(rep.RawCorrect, rep.Total)</div>
-            <div class="stat-sub">сирий текст OCR: @rep.RawCorrect з @rep.Total</div>
+            <div class="stat-label">Дозволені авто пропущено</div>
+            <div class="stat-value">@rep.CorrectlyLetIn з @rep.ShouldEnter</div>
+            <div class="stat-sub">мали отримати доступ</div>
         </div>
         <div class="stat">
-            <div class="stat-label">Точність рішення</div>
-            <div class="stat-value">@Format.Percent(rep.AccessCorrect, rep.Total)</div>
-            <div class="stat-sub">@rep.AccessCorrect з @rep.Total збігаються з очікуваним</div>
+            <div class="stat-label">Чужі авто пропущено</div>
+            <div class="stat-value @(rep.WronglyLetIn == 0 ? "success" : "danger")">@rep.WronglyLetIn з @rep.ShouldStay</div>
+            <div class="stat-sub">мали бути зупинені</div>
         </div>
         <div class="stat">
             <div class="stat-label">Час обробки</div>
@@ -123,8 +123,8 @@ car02.jpg,KA5678MX,false</pre>
                     <tr>
                         <th>Фото</th>
                         <th>Правильний номер</th>
-                        <th>OCR</th>
-                        <th>Після нормалізації</th>
+                        <th>Розпізнано</th>
+                        <th>Впевненість OCR</th>
                         <th>Очікувано</th>
                         <th>Рішення</th>
                         <th class="text-end">Час</th>
@@ -150,8 +150,14 @@ car02.jpg,KA5678MX,false</pre>
                             }
                             else
                             {
-                                <td class="mono">@Mark(row.RawCorrect) @(r.RawText ?? "—")</td>
                                 <td class="mono">@Mark(row.PlateCorrect) @(r.PlateText ?? "—")</td>
+                                <td>
+                                    @Format.Percent(r.OcrConfidence)
+                                    @if (r.WeakestCharConfidence is { } weakest)
+                                    {
+                                        <span class="cell-sub">найслабший: @Format.Percent(weakest)</span>
+                                    }
+                                </td>
                                 <td>
                                     <span class="pill @(row.Label.ExpectedAccess ? "pill-success" : "pill-danger")">@(row.Label.ExpectedAccess ? "Дозволено" : "Заборонено")</span>
                                 </td>
@@ -178,14 +184,16 @@ car02.jpg,KA5678MX,false</pre>
     private static string Csv(EvalReport rep)
     {
         var sb = new System.Text.StringBuilder("﻿");
-        sb.AppendLine("file_name,true_plate,raw_text,plate_text,raw_correct,plate_correct,expected_access,access_granted,access_correct,decision_reason,confidence,inference_time_ms,processing_time_ms,error");
+        sb.AppendLine("file_name,true_plate,raw_text,plate_text,plate_correct,expected_access,access_granted,access_correct,decision_reason,confidence,ocr_confidence,weakest_char_confidence,inference_time_ms,processing_time_ms,error");
         foreach (var row in rep.Rows)
         {
             var r = row.Result;
             sb.AppendLine(string.Join(",",
                 row.Label.FileName, row.Label.TruePlate, r?.RawText, r?.PlateText,
-                row.RawCorrect, row.PlateCorrect, row.Label.ExpectedAccess, r?.AccessGranted, row.AccessCorrect,
+                row.PlateCorrect, row.Label.ExpectedAccess, r?.AccessGranted, row.AccessCorrect,
                 r?.DecisionReason, r?.Confidence?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                r?.OcrConfidence?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                r?.WeakestCharConfidence?.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 r?.InferenceTimeMs, r?.ProcessingTimeMs, row.Error?.Replace(',', ';')));
         }
         return sb.ToString();

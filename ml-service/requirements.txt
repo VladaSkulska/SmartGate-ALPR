@@ -3,5 +3,5 @@ uvicorn
 python-multipart
 ultralytics
 opencv-python-headless
-easyocr
+fast-plate-ocr[onnx]
 numpy

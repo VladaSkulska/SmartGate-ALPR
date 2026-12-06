@@ -9,7 +9,7 @@ public record AccessDecision(bool Granted, string Reason, WhitelistPlate? Entry 
 public class AccessService(AppDbContext db, IConfiguration config)
 {
     public async Task<AccessDecision> DecideAsync(bool found, NormalizedPlate plate, double? confidence,
-                                                  CancellationToken ct = default)
+                                                  double? weakestChar, CancellationToken ct = default)
     {
         if (!found)
             return Deny(DecisionReasons.NotFound);
@@ -19,6 +19,9 @@ public class AccessService(AppDbContext db, IConfiguration config)
 
         var minConfidence = config.GetValue<double?>("Access:MinConfidence");
         if (minConfidence is not null && (confidence ?? 0) < minConfidence)
+            return Deny(DecisionReasons.LowConfidence);
+
+        if (weakestChar < config.GetValue<double?>("Access:MinCharConfidence"))
             return Deny(DecisionReasons.LowConfidence);
 
         var entry = await db.WhitelistPlates.AsNoTracking()

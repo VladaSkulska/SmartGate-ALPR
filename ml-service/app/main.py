@@ -6,7 +6,7 @@ from pathlib import Path
 import time
 from app.detector import PlateDetector
 from app.ocr import PlateOCR
-from app.preprocess import crop_and_enhance
+from app.preprocess import crop_plate
 import cv2
 from fastapi import FastAPI, File, UploadFile
 from fastapi.responses import JSONResponse
@@ -26,6 +26,13 @@ def load_models():
   global detector, ocr_engine
   detector = PlateDetector(str(WEIGHTS_PATH))
   ocr_engine = PlateOCR()
+  warm_up()
+
+
+def warm_up():
+  blank = np.zeros((640, 640, 3), np.uint8)
+  detector.detect(blank)
+  ocr_engine.read_text(blank)
 
 
 @app.get("/health")
@@ -65,8 +72,8 @@ async def recognize(image: UploadFile = File(...)):
           "inference_time_ms": elapsed_ms,
       }
 
-    cropped = crop_and_enhance(img_bgr, bbox)
-    raw_text, ocr_conf = ocr_engine.read_text(cropped)
+    cropped = crop_plate(img_bgr, bbox)
+    raw_text, ocr_conf, char_confs = ocr_engine.read_text(cropped)
 
     elapsed_ms = int((time.perf_counter() - start_time) * 1000)
 
@@ -87,7 +94,7 @@ async def recognize(image: UploadFile = File(...)):
         "bounding_box": bbox,
         "det_confidence": det_conf,
         "ocr_confidence": ocr_conf,
-        "char_confidences": [],
+        "char_confidences": char_confs,
         "inference_time_ms": elapsed_ms,
     }
 

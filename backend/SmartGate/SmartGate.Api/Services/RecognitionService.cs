@@ -70,9 +70,11 @@ public class RecognitionService(
         var plate = normalizer.NormalizeOcr(found ? result!.RawText : null);
         var confidence = found ? Confidence.Combine(result!.DetConfidence, result.OcrConfidence) : null;
 
+        var weakestChar = result?.CharConfidences is { Length: > 0 } chars ? chars.Min() : (double?)null;
+
         var decision = result is null
             ? new AccessDecision(false, DecisionReasons.MlUnavailable)
-            : await access.DecideAsync(found, plate, confidence, ct);
+            : await access.DecideAsync(found, plate, confidence, weakestChar, ct);
 
         var bbox = result?.BoundingBox is { Length: 4 } b ? b : null;
         var plateText = found ? Truncate(plate.Text, 16) : null;
@@ -109,6 +111,7 @@ public class RecognitionService(
             Confidence = confidence,
             DetConfidence = result?.DetConfidence,
             OcrConfidence = result?.OcrConfidence,
+            WeakestCharConfidence = weakestChar,
             BoundingBox = bbox,
             InferenceTimeMs = result?.InferenceTimeMs,
             ProcessingTimeMs = processingMs,
