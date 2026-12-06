@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using SmartGate.Api.Data.Entities;
 using SmartGate.Api.Models;
 using SmartGate.Api.Services;
+using SmartGate.Api.Ui;
 
 namespace SmartGate.Api.Pages;
 
@@ -21,7 +21,10 @@ public class WhitelistModel(WhitelistService whitelist) : PageModel
     [BindProperty]
     public FormInput Input { get; set; } = new();
 
-    public List<WhitelistPlate> Entries { get; private set; } = [];
+    [BindProperty(SupportsGet = true, Name = "p")] public int PageNumber { get; set; } = 1;
+
+    public WhitelistPage Result { get; private set; } = null!;
+    public Pager Pager => new(Result.Page, Result.PageSize, Result.Total, page => Url.Page("/Whitelist", new { p = page })!);
     public string? Error { get; private set; }
 
     [TempData]
@@ -32,7 +35,7 @@ public class WhitelistModel(WhitelistService whitelist) : PageModel
         if (edit is { } id)
         {
             var entry = await whitelist.GetAsync(id, ct);
-            if (entry is null) return RedirectToPage();
+            if (entry is null) return RedirectToPage(new { p = PageNumber });
             Input = new FormInput
             {
                 Id = entry.Id,
@@ -43,7 +46,7 @@ public class WhitelistModel(WhitelistService whitelist) : PageModel
                 IsActive = entry.IsActive,
             };
         }
-        Entries = await whitelist.ListAsync(ct);
+        Result = await whitelist.PageAsync(PageNumber, ct);
         return Page();
     }
 
@@ -64,18 +67,20 @@ public class WhitelistModel(WhitelistService whitelist) : PageModel
             {
                 var updated = await whitelist.UpdateAsync(id, request, ct);
                 Message = updated is null ? "Запис уже видалено" : $"Збережено {updated.PlateNumber}";
+                if (updated is not null) PageNumber = await whitelist.PageOfAsync(updated.PlateNumber, ct);
             }
             else
             {
                 var added = await whitelist.AddAsync(request, ct);
                 Message = $"Додано {added.PlateNumber}";
+                PageNumber = await whitelist.PageOfAsync(added.PlateNumber, ct);
             }
-            return RedirectToPage();
+            return RedirectToPage(new { p = PageNumber });
         }
         catch (WhitelistValidationException ex)
         {
             Error = ex.Message;
-            Entries = await whitelist.ListAsync(ct);
+            Result = await whitelist.PageAsync(PageNumber, ct);
             return Page();
         }
     }
@@ -83,6 +88,6 @@ public class WhitelistModel(WhitelistService whitelist) : PageModel
     public async Task<IActionResult> OnPostDeleteAsync(int id, CancellationToken ct)
     {
         Message = await whitelist.DeleteAsync(id, ct) ? "Запис видалено" : "Запис уже видалено";
-        return RedirectToPage();
+        return RedirectToPage(new { p = PageNumber });
     }
 }

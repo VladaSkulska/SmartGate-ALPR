@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using SmartGate.Api.Services;
+using SmartGate.Api.Ui;
 
 namespace SmartGate.Api.Pages;
 
@@ -15,6 +16,7 @@ public class EventsModel(EventService events) : PageModel
     [BindProperty(SupportsGet = true, Name = "p")] public int PageNumber { get; set; } = 1;
 
     public EventPage Result { get; private set; } = null!;
+    public Pager Pager => new(Result.Page, Result.PageSize, Result.Total, PageUrl);
 
     public bool IsFiltered =>
         From is not null || To is not null || !string.IsNullOrWhiteSpace(Plate) || !string.IsNullOrEmpty(Status);
@@ -25,7 +27,7 @@ public class EventsModel(EventService events) : PageModel
         Result = await events.QueryAsync(new EventFilter(From, To, Plate, granted), PageNumber, ct: ct);
     }
 
-    public string PageUrl(int page) => Url.Page("/Events", new
+    private string PageUrl(int page) => Url.Page("/Events", new
     {
         from = From?.ToString("yyyy-MM-dd"),
         to = To?.ToString("yyyy-MM-dd"),
@@ -33,21 +35,4 @@ public class EventsModel(EventService events) : PageModel
         status = string.IsNullOrEmpty(Status) ? null : Status,
         p = page == 1 ? (int?)null : page,
     })!;
-
-    public IEnumerable<int> PageLinks()
-    {
-        var current = Result.Page;
-        var last = Result.TotalPages;
-        var pages = new SortedSet<int> { 1, last };
-        for (var i = current - 2; i <= current + 2; i++)
-            if (i >= 1 && i <= last) pages.Add(i);
-
-        var previous = 0;
-        foreach (var n in pages)
-        {
-            if (previous != 0 && n - previous > 1) yield return 0;
-            yield return n;
-            previous = n;
-        }
-    }
 }

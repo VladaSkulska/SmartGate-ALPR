@@ -1,0 +1,45 @@
+@model Pager
+
+<div class="pager">
+    <span class="panel-meta">Показано @Model.FirstIndex–@Model.LastIndex з @Model.Total</span>
+    @if (Model.TotalPages > 1)
+    {
+        <nav aria-label="Сторінки">
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item @(Model.Page == 1 ? "disabled" : "")">
+                    @if (Model.Page == 1)
+                    {
+                        <span class="page-link">‹</span>
+                    }
+                    else
+                    {
+                        <a class="page-link" href="@Model.Url(Model.Page - 1)" aria-label="Попередня">‹</a>
+                    }
+                </li>
+                @foreach (var n in Model.Links())
+                {
+                    if (n is null)
+                    {
+                        <li class="page-item disabled"><span class="page-link">…</span></li>
+                    }
+                    else
+                    {
+                        <li class="page-item @(n == Model.Page ? "active" : "")">
+                            <a class="page-link" href="@Model.Url(n.Value)">@n</a>
+                        </li>
+                    }
+                }
+                <li class="page-item @(Model.Page == Model.TotalPages ? "disabled" : "")">
+                    @if (Model.Page == Model.TotalPages)
+                    {
+                        <span class="page-link">›</span>
+                    }
+                    else
+                    {
+                        <a class="page-link" href="@Model.Url(Model.Page + 1)" aria-label="Наступна">›</a>
+                    }
+                </li>
+            </ul>
+        </nav>
+    }
+</div>

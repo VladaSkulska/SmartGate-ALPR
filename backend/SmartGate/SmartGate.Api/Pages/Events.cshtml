@@ -134,48 +134,6 @@
             </table>
         </div>
 
-        <div class="pager">
-            <span class="panel-meta">Показано @res.FirstIndex–@res.LastIndex з @res.Total</span>
-            @if (res.TotalPages > 1)
-            {
-                <nav aria-label="Сторінки журналу">
-                    <ul class="pagination pagination-sm mb-0">
-                        <li class="page-item @(res.Page == 1 ? "disabled" : "")">
-                            @if (res.Page == 1)
-                            {
-                                <span class="page-link">‹</span>
-                            }
-                            else
-                            {
-                                <a class="page-link" href="@Model.PageUrl(res.Page - 1)" aria-label="Попередня">‹</a>
-                            }
-                        </li>
-                        @foreach (var n in Model.PageLinks())
-                        {
-                            if (n == 0)
-                            {
-                                <li class="page-item disabled"><span class="page-link">…</span></li>
-                            }
-                            else
-                            {
-                                <li class="page-item @(n == res.Page ? "active" : "")">
-                                    <a class="page-link" href="@Model.PageUrl(n)">@n</a>
-                                </li>
-                            }
-                        }
-                        <li class="page-item @(res.Page == res.TotalPages ? "disabled" : "")">
-                            @if (res.Page == res.TotalPages)
-                            {
-                                <span class="page-link">›</span>
-                            }
-                            else
-                            {
-                                <a class="page-link" href="@Model.PageUrl(res.Page + 1)" aria-label="Наступна">›</a>
-                            }
-                        </li>
-                    </ul>
-                </nav>
-            }
-        </div>
+        <partial name="_Pager" model="Model.Pager" />
     }
 </div>

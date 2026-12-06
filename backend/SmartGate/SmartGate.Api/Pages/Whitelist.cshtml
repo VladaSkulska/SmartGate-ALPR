@@ -4,6 +4,7 @@
     ViewData["Title"] = "Білий список";
     var editing = Model.Input.Id is not null;
     var now = DateTime.UtcNow;
+    var res = Model.Result;
 }
 
 <div class="page-head">
@@ -21,10 +22,10 @@
         <div class="panel">
             <div class="panel-head">
                 <h2 class="panel-title">Номери</h2>
-                <span class="panel-meta">@Model.Entries.Count @Plural(Model.Entries.Count, "запис", "записи", "записів")</span>
+                <span class="panel-meta">@res.Total @Plural(res.Total, "запис", "записи", "записів")</span>
             </div>
 
-            @if (Model.Entries.Count == 0)
+            @if (res.Total == 0)
             {
                 <div class="empty">
                     @Icons.Inbox
@@ -46,7 +47,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach (var e in Model.Entries)
+                            @foreach (var e in res.Items)
                             {
                                 var notStarted = !e.HasStarted(now);
                                 var ended = e.HasEnded(now);
@@ -82,8 +83,8 @@
                                         }
                                     </td>
                                     <td class="text-end text-nowrap">
-                                        <a asp-page="/Whitelist" asp-route-edit="@e.Id" class="icon-btn" title="Редагувати">@Icons.Pencil</a>
-                                        <form method="post" asp-page-handler="Delete" asp-route-id="@e.Id" class="d-inline"
+                                        <a asp-page="/Whitelist" asp-route-edit="@e.Id" asp-route-p="@res.Page" class="icon-btn" title="Редагувати">@Icons.Pencil</a>
+                                        <form method="post" asp-page-handler="Delete" asp-route-id="@e.Id" asp-route-p="@res.Page" class="d-inline"
                                               onsubmit="return confirm('Видалити @e.PlateNumber з білого списку?');">
                                             <button type="submit" class="icon-btn danger" title="Видалити">@Icons.Trash</button>
                                         </form>
@@ -93,6 +94,7 @@
                         </tbody>
                     </table>
                 </div>
+                <partial name="_Pager" model="Model.Pager" />
             }
         </div>
     </div>
@@ -106,7 +108,7 @@
                     <span class="plate">@Model.Input.PlateNumber</span>
                 }
             </div>
-            <form method="post" asp-page-handler="Save" class="panel-body d-flex flex-column gap-3">
+            <form method="post" asp-page-handler="Save" asp-route-p="@res.Page" class="panel-body d-flex flex-column gap-3">
                 @if (Model.Error is not null)
                 {
                     <div class="flash flash-error mb-0">@Model.Error</div>
@@ -138,7 +140,7 @@
                     <button type="submit" class="btn btn-primary flex-grow-1">@(editing ? "Зберегти зміни" : "Додати")</button>
                     @if (editing)
                     {
-                        <a asp-page="/Whitelist" class="btn btn-outline-secondary">Скасувати</a>
+                        <a asp-page="/Whitelist" asp-route-p="@res.Page" class="btn btn-outline-secondary">Скасувати</a>
                     }
                 </div>
             </form>

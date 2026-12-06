@@ -10,10 +10,30 @@ public class WhitelistValidationException(string message, bool isConflict = fals
     public bool IsConflict { get; } = isConflict;
 }
 
+public record WhitelistPage(List<WhitelistPlate> Items, int Page, int PageSize, int Total);
+
 public class WhitelistService(AppDbContext db, PlateNormalizer normalizer)
 {
     public Task<List<WhitelistPlate>> ListAsync(CancellationToken ct = default) =>
         db.WhitelistPlates.AsNoTracking().OrderBy(p => p.PlateNumber).ToListAsync(ct);
+
+    public const int PageSize = 25;
+
+    public async Task<WhitelistPage> PageAsync(int page, CancellationToken ct = default)
+    {
+        var total = await db.WhitelistPlates.CountAsync(ct);
+        page = Math.Clamp(page, 1, Math.Max(1, (total + PageSize - 1) / PageSize));
+
+        var items = await db.WhitelistPlates.AsNoTracking()
+            .OrderBy(p => p.PlateNumber)
+            .Skip((page - 1) * PageSize)
+            .Take(PageSize)
+            .ToListAsync(ct);
+        return new WhitelistPage(items, page, PageSize, total);
+    }
+
+    public async Task<int> PageOfAsync(string plateNumber, CancellationToken ct = default) =>
+        await db.WhitelistPlates.CountAsync(p => string.Compare(p.PlateNumber, plateNumber) < 0, ct) / PageSize + 1;
 
     public Task<WhitelistPlate?> GetAsync(int id, CancellationToken ct = default) =>
         db.WhitelistPlates.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct);
