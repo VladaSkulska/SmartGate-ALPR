@@ -28,7 +28,7 @@ public record EvalReport(List<EvalRow> Rows, int? WarmupMs, string? WarmupFile)
     public int MlUnavailable => Processed.Count(r => r.DecisionReason == DecisionReasons.MlUnavailable);
 }
 
-public record EvalSetup(string ImagesPath, bool FolderExists, bool LabelsExist, List<EvalLabel> Labels, List<string> Problems);
+public record EvalSetup(string ImagesPath, string DisplayPath, bool FolderExists, bool LabelsExist, List<EvalLabel> Labels, List<string> Problems);
 
 public class EvaluationService(
     RecognitionService recognition,
@@ -39,7 +39,14 @@ public class EvaluationService(
     public const string LabelsFileName = "labels.csv";
 
     public string ImagesPath => Path.GetFullPath(Path.Combine(
-        env.ContentRootPath, config["Evaluation:ImagesPath"] ?? "../../../test-images"));
+        env.ContentRootPath, config["Evaluation:ImagesPath"] ?? "../../../test-images/test"));
+
+    private string DisplayPath(string fullPath)
+    {
+        var relative = Path.GetRelativePath(env.ContentRootPath, fullPath).Replace('\\', '/');
+        while (relative.StartsWith("../")) relative = relative[3..];
+        return relative;
+    }
 
     public EvalSetup Inspect()
     {
@@ -49,7 +56,7 @@ public class EvaluationService(
         var problems = new List<string>();
 
         if (!Directory.Exists(path) || !File.Exists(labelsPath))
-            return new EvalSetup(path, Directory.Exists(path), false, labels, problems);
+            return new EvalSetup(path, DisplayPath(path), Directory.Exists(path), false, labels, problems);
 
         var lines = File.ReadAllLines(labelsPath);
         for (var i = 0; i < lines.Length; i++)
@@ -71,7 +78,7 @@ public class EvaluationService(
                 problems.Add($"Рядок {lineNo}: expected_access має бути true або false, а не «{parts[2]}»");
                 continue;
             }
-            var plate = normalizer.Normalize(parts[1]);
+            var plate = normalizer.NormalizeTyped(parts[1]);
             if (!plate.IsValidFormat)
                 problems.Add($"Рядок {lineNo}: «{parts[1]}» не стандартний номер — рядок усе одно буде перевірено");
             if (!File.Exists(Path.Combine(path, parts[0])))
@@ -82,7 +89,7 @@ public class EvaluationService(
             labels.Add(new EvalLabel(lineNo, parts[0], plate.Text, expected));
         }
 
-        return new EvalSetup(path, true, true, labels, problems);
+        return new EvalSetup(path, DisplayPath(path), true, true, labels, problems);
     }
 
     public async Task<EvalReport> RunAsync(bool warmup, CancellationToken ct = default)

@@ -43,7 +43,7 @@ public class WhitelistService(AppDbContext db, PlateNormalizer normalizer)
 
     private async Task ApplyAsync(WhitelistPlate entry, WhitelistRequest request, CancellationToken ct)
     {
-        var plate = normalizer.Normalize(request.PlateNumber);
+        var plate = normalizer.NormalizeTyped(request.PlateNumber);
         if (!plate.IsValidFormat)
             throw new WhitelistValidationException(
                 $"«{plate.Text}» не схожий на номер: потрібно 2 літери, 4 цифри, 2 літери. " +

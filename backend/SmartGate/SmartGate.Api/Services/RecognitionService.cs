@@ -67,7 +67,7 @@ public class RecognitionService(
         }
 
         var found = result?.Found == true;
-        var plate = normalizer.Normalize(found ? result!.RawText : null);
+        var plate = normalizer.NormalizeOcr(found ? result!.RawText : null);
         var confidence = found ? Confidence.Combine(result!.DetConfidence, result.OcrConfidence) : null;
 
         var decision = result is null

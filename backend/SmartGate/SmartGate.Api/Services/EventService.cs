@@ -65,7 +65,7 @@ public class EventService(AppDbContext db, PlateNormalizer normalizer)
         }
         if (!string.IsNullOrWhiteSpace(filter.Plate))
         {
-            var part = normalizer.Normalize(filter.Plate).Text;
+            var part = normalizer.NormalizeTyped(filter.Plate).Text;
             if (part.Length > 0)
                 query = query.Where(e => e.PlateText != null && e.PlateText.Contains(part));
         }
